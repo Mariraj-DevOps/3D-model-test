@@ -32,10 +32,20 @@ Available emotions: `wave`, `happy`, `excited`, `thinking`, `point`, `nod`, `shy
 
 ## How the animation works
 
-The model (`site/public/models/mari.glb`) has no skeleton, so the legs, arms and head are moved in a small vertex shader (`site/src/components/Character.jsx`), using body heights measured from the mesh. The walking, scroll tracking and emotions live in `site/src/components/Stage.jsx`.
+The original model had no skeleton, so `site/scripts/rig-model.mjs` adds one: hips, chest, head, and for each side
+shoulder → elbow → wrist and hip → knee → ankle. Each part of the body is attached to its bone, so arms and legs
+move as solid pieces and bend only at the joints. The joint positions were measured from the mesh.
 
-The original 34 MB model was compressed to about 2 MB with:
+- `site/src/poses.js` – all the body language: the walk cycle (knees bend, feet stay flat on the floor) and each feeling
+- `site/src/components/Stage.jsx` – the intro, scroll tracking, walking between sections and speech bubbles
+
+To preview one feeling on its own, open the page with `?pose=wave` (or `happy`, `excited`, `thinking`, `point`, `shy`,
+`nod`, `calm`, `walk`). Add `&yaw=1.57` to see it from the side.
+
+To rebuild the model from the original file:
 
 ```bash
-npx gltf-transform optimize Mari.glb public/models/mari.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify false
+cd site
+node scripts/rig-model.mjs Mari.glb mari-rigged.glb
+npx gltf-transform optimize mari-rigged.glb public/models/mari.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify false
 ```

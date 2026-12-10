@@ -3,10 +3,11 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Character } from './Character.jsx'
 import { intro, sections, walkingLines } from '../content.js'
+import { emotions, walkPose, POSE_KEYS, MODEL_HEIGHT } from '../poses.js'
 
-const MODEL_HEIGHT = 1.25 // height of the model in its own units
-const FACE_CAMERA = -Math.PI / 2 // the model looks along +X, so turn it to face us
-const TURN_WHILE_WALKING = 1.2 // how far he turns sideways while walking (radians)
+const FACE_CAMERA = 0 // the rigged model already faces the camera
+const TURN_WHILE_WALKING = 1.15 // how far he turns sideways while walking (radians)
+const STEP_LENGTH = 0.2 // one step, in model units (matches the leg swing, so feet don't slide)
 
 const damp = (a, b, lambda, dt) => THREE.MathUtils.damp(a, b, lambda, dt)
 const smooth = (e0, e1, x) => {
@@ -14,91 +15,10 @@ const smooth = (e0, e1, x) => {
   return t * t * (3 - 2 * t)
 }
 
-// ---------------------------------------------------------------------------
-// Emotions: each returns the pose Mari should be in, `e` seconds after it started.
-// raise = lift the arm out to the side, swing = lift it forwards,
-// nod = look down, tilt = lean head to the side, turn = look left/right,
-// jump = lift off the ground (in model heights), squash = squish the body.
-// ---------------------------------------------------------------------------
-const emotions = {
-  calm: (e) => ({
-    tilt: 0.05 * Math.sin(e * 0.9),
-    turn: 0.12 * Math.sin(e * 0.45),
-    squash: 0.006 * Math.sin(e * 2.2),
-    raiseL: 0.06,
-    raiseR: 0.06,
-  }),
-  wave: (e) => ({
-    raiseR: 1.95 + 0.3 * Math.sin(e * 9),
-    swingR: 0.45,
-    raiseL: 0.08,
-    tilt: 0.12 + 0.05 * Math.sin(e * 4.5),
-    nod: -0.05,
-    squash: 0.01 * Math.sin(e * 9),
-  }),
-  happy: (e) => {
-    const hop = Math.max(0, Math.sin(e * 7))
-    return {
-      jump: hop * 0.045,
-      squash: hop < 0.15 ? 0.03 : -0.01,
-      raiseL: 0.45 + 0.1 * Math.sin(e * 7),
-      raiseR: 0.45 + 0.1 * Math.sin(e * 7),
-      nod: 0.1 * Math.sin(e * 7),
-      tilt: 0.12 * Math.sin(e * 3.5),
-    }
-  },
-  excited: (e) => {
-    const hop = Math.abs(Math.sin(e * 5.5))
-    return {
-      jump: hop * 0.11,
-      squash: hop < 0.2 ? 0.05 : -0.02,
-      raiseL: 1.85 + 0.2 * Math.sin(e * 12),
-      raiseR: 1.85 + 0.2 * Math.sin(e * 12 + 1.5),
-      swingL: 0.35,
-      swingR: 0.35,
-      nod: -0.12,
-      tilt: 0.08 * Math.sin(e * 5.5),
-    }
-  },
-  thinking: (e) => ({
-    swingR: 1.5,
-    raiseR: -0.55,
-    raiseL: 0.05,
-    swingL: 0.1,
-    tilt: 0.26 + 0.03 * Math.sin(e * 1.5),
-    turn: 0.3 + 0.08 * Math.sin(e * 0.8),
-    nod: -0.14,
-    squash: 0.005 * Math.sin(e * 2),
-  }),
-  point: (e, ctx) => {
-    // point towards the text block (his right arm points to the left side of the screen)
-    const towardLeft = ctx.contentOnLeft
-    const arm = 1.35 + 0.08 * Math.sin(e * 6)
-    return {
-      raiseR: towardLeft ? arm : 0.08,
-      raiseL: towardLeft ? 0.08 : arm,
-      swingR: towardLeft ? 0.25 : 0,
-      swingL: towardLeft ? 0 : 0.25,
-      turn: towardLeft ? -0.35 : 0.35,
-      tilt: towardLeft ? -0.08 : 0.08,
-      nod: 0.04 * Math.sin(e * 6),
-    }
-  },
-  nod: (e) => ({ nod: 0.22 * Math.sin(e * 8) * Math.exp(-e * 0.6), raiseL: 0.1, raiseR: 0.1 }),
-  shy: (e) => ({
-    tilt: 0.3 + 0.05 * Math.sin(e * 2),
-    nod: 0.22,
-    turn: -0.25 + 0.1 * Math.sin(e * 1.2),
-    swingL: -0.35,
-    swingR: -0.35,
-    raiseL: 0.12,
-    raiseR: 0.12,
-    sway: 0.12 * Math.sin(e * 2.2),
-    squash: 0.012,
-  }),
-}
-
-const POSE_KEYS = ['raiseL', 'raiseR', 'swingL', 'swingR', 'nod', 'tilt', 'turn', 'jump', 'squash', 'sway']
+// preview a single feeling: add ?pose=wave (or happy, excited, thinking, point, nod, shy, calm, walk) to the URL
+const PARAMS = new URLSearchParams(window.location.search)
+const PREVIEW = PARAMS.get('pose')
+const PREVIEW_YAW = Number(PARAMS.get('yaw') || 0)
 
 function readSections() {
   const els = Array.from(document.querySelectorAll('[data-section]'))
@@ -119,7 +39,7 @@ function Director({ bubbleRef, onSay }) {
   const outer = useRef()
   const inner = useRef()
   const shadow = useRef()
-  const uniformsRef = useRef(null)
+  const bonesRef = useRef(null)
 
   const s = useRef({
     mode: 'enter', // enter -> intro -> tour
@@ -171,8 +91,8 @@ function Director({ bubbleRef, onSay }) {
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20)
     const st = s.current
-    const u = uniformsRef.current
-    if (!outer.current || !u) return
+    const bones = bonesRef.current
+    if (!outer.current || !bones) return
 
     const vp = state.viewport.getCurrentViewport(state.camera, [0, 0, 0])
     const narrow = vp.aspect < 0.85
@@ -190,12 +110,20 @@ function Director({ bubbleRef, onSay }) {
     const { pos } = readSections()
     const nearest = Math.round(pos)
 
-    if (st.mode !== 'tour' && window.scrollY > 60) {
+    if (PREVIEW && st.mode !== 'preview') {
+      st.mode = 'preview'
+      st.x = 0
+      st.emotion = PREVIEW === 'walk' ? 'calm' : PREVIEW
+      st.emotionT = 0
+    }
+    if (st.mode !== 'tour' && st.mode !== 'preview' && window.scrollY > 60) {
       st.mode = 'tour'
       st.section = -1
     }
 
-    if (st.mode === 'enter' || st.mode === 'intro') {
+    if (st.mode === 'preview') {
+      targetX = st.x
+    } else if (st.mode === 'enter' || st.mode === 'intro') {
       targetX = spotToX(sections[0].spot)
     } else {
       const i = Math.min(Math.floor(pos), sections.length - 1)
@@ -212,10 +140,13 @@ function Director({ bubbleRef, onSay }) {
     st.x += st.vel * dt
     const moving = Math.abs(st.vel) > 0.06 * scale
     st.walk = damp(st.walk, moving ? 1 : 0, 7, dt)
-    const stride = 0.32 * scale
-    st.phase += (Math.abs(st.vel) * dt * Math.PI) / stride
+    st.phase += (Math.abs(st.vel) * dt * Math.PI) / (STEP_LENGTH * scale)
+    if (PREVIEW === 'walk') {
+      st.walk = 1
+      st.phase += dt * 7
+    }
     const targetYaw = moving ? FACE_CAMERA + Math.sign(st.vel) * TURN_WHILE_WALKING : FACE_CAMERA
-    st.yaw = damp(st.yaw, targetYaw, 6, dt)
+    st.yaw = damp(st.yaw, PREVIEW ? PREVIEW_YAW : targetYaw, 6, dt)
 
     if (moving) {
       st.walkTime += dt
@@ -227,7 +158,9 @@ function Director({ bubbleRef, onSay }) {
 
     // ------------------------------------------------ story / reactions
     st.emotionT += dt
-    if (st.mode === 'enter') {
+    if (st.mode === 'preview') {
+      // nothing to say, just show the pose
+    } else if (st.mode === 'enter') {
       if (st.walkTime > 0.8) say('')
       if (!moving && st.idleTime > 0.25) {
         st.mode = 'intro'
@@ -282,42 +215,31 @@ function Director({ bubbleRef, onSay }) {
 
     // ------------------------------------------------ build the pose
     const ctx = { contentOnLeft: st.x > 0 }
-    const target = Object.fromEntries(POSE_KEYS.map((k) => [k, 0]))
-    Object.assign(target, (emotions[st.emotion] || emotions.calm)(st.emotionT, ctx))
-    // while walking, mostly forget the emotion
+    const feel = (emotions[st.emotion] || emotions.calm)(st.emotionT, ctx)
     const w = st.walk
-    for (const k of POSE_KEYS) {
-      target[k] *= 1 - w
-      st.pose[k] = damp(st.pose[k], target[k], 9, dt)
-    }
+    const walking = w > 0.001 ? walkPose(st.phase) : {}
     const p = st.pose
-    const legSwing = Math.sin(st.phase) * 0.55 * w
-    const bob = Math.abs(Math.cos(st.phase)) * 0.022 * w
+    for (const k of POSE_KEYS) {
+      const target = (feel[k] || 0) * (1 - w) + (walking[k] || 0) * w
+      p[k] = damp(p[k], target, 14, dt)
+    }
+    for (const name in bones) {
+      bones[name].rotation.set(p[`${name}.x`], p[`${name}.y`], p[`${name}.z`])
+    }
 
-    u.uLegL.value = legSwing
-    u.uLegR.value = -legSwing
-    u.uSwingL.value = p.swingL - legSwing * 0.85
-    u.uSwingR.value = p.swingR + legSwing * 0.85
-    u.uRaiseL.value = p.raiseL + 0.08 * w
-    u.uRaiseR.value = p.raiseR + 0.08 * w
-    u.uNod.value = p.nod
-    u.uTilt.value = p.tilt + Math.sin(st.phase) * 0.04 * w
-    u.uTurn.value = p.turn
-    u.uSquash.value = p.squash
-
-    const lift = (p.jump + bob) * MODEL_HEIGHT * scale
-    outer.current.position.set(st.x, groundY + (MODEL_HEIGHT / 2) * scale + lift, 0)
+    const lift = p.lift * MODEL_HEIGHT * scale
+    outer.current.position.set(st.x, groundY + lift, 0)
     outer.current.rotation.y = st.yaw + p.sway
     inner.current.scale.setScalar(scale)
-    inner.current.rotation.z = -0.07 * w // lean into the walk
 
+    const jump = Math.max(0, p.lift)
     shadow.current.position.set(st.x, groundY + 0.002, 0.05)
-    const sh = (0.55 * scale) / (1 + p.jump * 6)
+    const sh = (0.55 * scale) / (1 + jump * 6)
     shadow.current.scale.set(sh, sh * 0.45, 1)
-    shadow.current.material.opacity = 1 / (1 + p.jump * 8)
+    shadow.current.material.opacity = 1 / (1 + jump * 8)
 
     // ------------------------------------------------ speech bubble follows the head
-    if (bubbleRef.current) {
+    if (bubbleRef.current && st.mode !== 'preview') {
       const headTop = groundY + MODEL_HEIGHT * scale * 1.02 + lift
       const px = (st.x / vp.width + 0.5) * state.size.width
       const py = (0.5 - headTop / vp.height) * state.size.height
@@ -333,7 +255,7 @@ function Director({ bubbleRef, onSay }) {
       </mesh>
       <group ref={outer}>
         <group ref={inner}>
-          <Character uniformsRef={uniformsRef} />
+          <Character bonesRef={bonesRef} />
         </group>
       </group>
     </>
