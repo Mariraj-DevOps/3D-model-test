@@ -32,7 +32,7 @@ Available emotions: `wave`, `happy`, `excited`, `thinking`, `point`, `nod`, `shy
 
 ## How the animation works
 
-The original model had no skeleton, so `site/scripts/rig-model.mjs` adds one: hips, chest, head, and for each side
+The original model had no skeleton, so `site/scripts/rig-model.mjs` adds one: hips, chest, head, and for each side a shoulder plus
 shoulder → elbow → wrist and hip → knee → ankle. Each part of the body is attached to its bone, so arms and legs
 move as solid pieces and bend only at the joints. The joint positions were measured from the mesh.
 

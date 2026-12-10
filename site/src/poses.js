@@ -2,7 +2,9 @@
 //
 // Arm settings:  raise = lift the whole arm out to the side,  swing = lift it forwards,
 //                bend  = bend the elbow forwards,             lift  = bend the elbow outwards/up,
-//                wrist = bend the hand outwards,              twist = roll the upper arm.
+//                wrist = bend the hand outwards,              twist = roll the upper arm,
+//                palm  = turn the hand at the wrist (positive turns the palm to face forwards).
+// Lifting an arm high also lifts the shoulder a little, like a real body does.
 // Leg settings:  swing = lift the thigh forwards,  knee = bend the knee,  toe = point the toes down
 //                (the foot otherwise stays flat on the ground).
 // Body:          nod (look down), tilt (lean head), turn (look sideways), lean/twist (upper body),
@@ -16,14 +18,17 @@ const add = (o, k, v) => {
   if (v) o[k] = (o[k] || 0) + v
 }
 
-function arm(o, side, { raise = 0, swing = 0, twist = 0, bend = 0, lift = 0, wrist = 0 } = {}) {
+function arm(o, side, { raise = 0, swing = 0, twist = 0, bend = 0, lift = 0, wrist = 0, palm = 0 } = {}) {
   const m = side === 'L' ? 1 : -1
-  add(o, `upperArm${side}.z`, raise * m)
+  const shrug = 0.3 * Math.max(0, raise - 0.5)
+  add(o, `shoulder${side}.z`, shrug * m)
+  add(o, `upperArm${side}.z`, (raise - shrug) * m)
   add(o, `upperArm${side}.x`, -swing)
   add(o, `upperArm${side}.y`, twist * m)
   add(o, `foreArm${side}.x`, -bend)
   add(o, `foreArm${side}.z`, lift * m)
   add(o, `hand${side}.z`, wrist * m)
+  add(o, `hand${side}.y`, palm * m)
 }
 
 function leg(o, side, { swing = 0, knee = 0, toe = 0 } = {}) {
@@ -79,7 +84,7 @@ export const emotions = {
   wave: (e) => {
     const o = {}
     // right hand up beside the head, waving from the elbow
-    arm(o, 'R', { raise: 1.15, swing: 0.2, lift: 1.35 + 0.38 * Math.sin(e * 9), wrist: 0.15 * Math.sin(e * 9 - 0.8) })
+    arm(o, 'R', { raise: 1.15, swing: 0.2, lift: 1.35 + 0.38 * Math.sin(e * 9), wrist: 0.15 * Math.sin(e * 9 - 0.8), palm: 1.4 })
     arm(o, 'L', { raise: -0.03, bend: 0.25 })
     body(o, { tilt: -0.12, side: -0.05, nod: -0.05 + 0.03 * Math.sin(e * 4.5) })
     return o
@@ -102,8 +107,8 @@ export const emotions = {
     const air = hop(o, k, 0.09)
     // both arms up in a big "yay!"
     const up = 0.75 + 0.25 * air
-    arm(o, 'L', { raise: 1.9 * up, swing: 0.25, lift: 0.5 * up, wrist: 0.2 })
-    arm(o, 'R', { raise: 1.9 * up, swing: 0.25, lift: 0.5 * up, wrist: 0.2 })
+    arm(o, 'L', { raise: 1.9 * up, swing: 0.25, lift: 0.5 * up, wrist: 0.2, palm: 1.4 })
+    arm(o, 'R', { raise: 1.9 * up, swing: 0.25, lift: 0.5 * up, wrist: 0.2, palm: 1.4 })
     body(o, { nod: -0.15, tilt: 0.06 * Math.sin(e * 5) })
     return o
   },
@@ -123,7 +128,7 @@ export const emotions = {
     // point at the text block: his right arm points to the left of the screen
     const s = ctx.contentOnLeft ? 'R' : 'L'
     const other = s === 'R' ? 'L' : 'R'
-    arm(o, s, { raise: 1.3 + 0.05 * Math.sin(e * 6), swing: 0.35, bend: 0.1 })
+    arm(o, s, { raise: 1.25 + 0.05 * Math.sin(e * 6), swing: 0.4, bend: 0.25, palm: 1.5, wrist: 0.15 })
     arm(o, other, { raise: -0.03, bend: 0.25 })
     const look = ctx.contentOnLeft ? -0.4 : 0.4
     body(o, { turn: -look, tilt: look * 0.2, twist: -look * 0.3 })
@@ -165,7 +170,7 @@ export function walkPose(phase) {
 }
 
 export const BONE_KEYS = [
-  'hips', 'chest', 'head', 'upperArmL', 'foreArmL', 'handL', 'upperArmR', 'foreArmR', 'handR',
+  'hips', 'chest', 'head', 'shoulderL', 'upperArmL', 'foreArmL', 'handL', 'shoulderR', 'upperArmR', 'foreArmR', 'handR',
   'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR',
 ].flatMap((b) => ['x', 'y', 'z'].map((a) => `${b}.${a}`))
 export const POSE_KEYS = [...BONE_KEYS, 'lift', 'sway']

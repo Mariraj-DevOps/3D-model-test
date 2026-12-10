@@ -37,7 +37,8 @@ const J = {
   hips: { t: 0.25, z: 0, x: 0 },
   chest: { t: 0.36, z: 0, x: 0 },
   head: { t: 0.48, z: 0, x: 0 },
-  upperArm: { t: 0.435, z: 0.135, x: -0.025 },
+  shoulder: { t: 0.44, z: 0.06, x: -0.02 },
+  upperArm: { t: 0.415, z: 0.15, x: -0.025 },
   foreArm: { t: 0.35, z: 0.168, x: -0.03 },
   hand: { t: 0.285, z: 0.183, x: -0.018 },
   thigh: { t: 0.235, z: 0.058, x: 0.01 },
@@ -56,7 +57,8 @@ const defs = [
   ['head', 'chest', J.head, 1],
 ]
 for (const [s, sign] of [['L', -1], ['R', 1]]) {
-  defs.push([`upperArm${s}`, 'chest', J.upperArm, sign])
+  defs.push([`shoulder${s}`, 'chest', J.shoulder, sign])
+  defs.push([`upperArm${s}`, `shoulder${s}`, J.upperArm, sign])
   defs.push([`foreArm${s}`, `upperArm${s}`, J.foreArm, sign])
   defs.push([`hand${s}`, `foreArm${s}`, J.hand, sign])
   defs.push([`thigh${s}`, 'hips', J.thigh, sign])
@@ -132,7 +134,11 @@ for (let i = 0; i < count; i++) {
     }
     const torso = body * (1 - leg)
     const chest = ss(0.29, 0.37, t)
-    w[index.chest] += torso * chest
+    // the top outer corner of the chest moves with the shoulder bone, so lifting an arm
+    // also lifts the shoulder a little instead of pinching the sleeve
+    const shoulder = ss(0.075, 0.13, az) * ss(0.36, 0.42, t)
+    w[index[`shoulder${s}`]] += torso * chest * shoulder
+    w[index.chest] += torso * chest * (1 - shoulder)
     w[index.hips] += torso * (1 - chest)
   }
 
