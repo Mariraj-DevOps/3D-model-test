@@ -66,6 +66,61 @@ function addFolds(mesh, folds) {
   mesh.material = mat
 }
 
+// A two-bone joint squeezes the skin flat on the inside of a strong bend (it looks like folded paper).
+// Each elbow and knee gets a helper bone that turns half as far as the joint, and the skin around
+// the joint (the part shared between the two bones) moves to it, so the joint stays round.
+const HALF_JOINTS = ['LeftForeArm', 'RightForeArm', 'LeftLeg', 'RightLeg']
+
+function addHalfJoints(mesh, byName) {
+  const skel = mesh.skeleton
+  const bones = [...skel.bones]
+  const inverses = skel.boneInverses.map((m) => m.clone())
+  const helpers = []
+  const geo = mesh.geometry.clone()
+  const idx = geo.attributes.skinIndex
+  const wgt = geo.attributes.skinWeight
+  for (const name of HALF_JOINTS) {
+    const joint = byName[name]
+    const parent = joint.parent
+    const pi = bones.indexOf(parent)
+    const ji = bones.indexOf(joint)
+    if (pi < 0 || ji < 0) continue
+    const helper = new THREE.Bone()
+    helper.name = `${name}Half`
+    helper.position.copy(joint.position)
+    parent.add(helper)
+    const hi = bones.length
+    bones.push(helper)
+    inverses.push(new THREE.Matrix4().makeTranslation(joint.position.clone().negate()).multiply(skel.boneInverses[pi]))
+    helpers.push({ helper, joint, rest: joint.quaternion.clone() })
+    // the shared part of each vertex's weight moves to the helper
+    for (let v = 0; v < idx.count; v++) {
+      let a = -1
+      let b = -1
+      for (let k = 0; k < 4; k++) {
+        const i = idx.getComponent(v, k)
+        if (i === pi && wgt.getComponent(v, k) > 0) a = k
+        if (i === ji && wgt.getComponent(v, k) > 0) b = k
+      }
+      if (a < 0 || b < 0) continue
+      const wa = wgt.getComponent(v, a)
+      const wb = wgt.getComponent(v, b)
+      const m = Math.min(wa, wb)
+      // the slot with less weight left becomes the helper
+      const [keep, swap] = wa >= wb ? [a, b] : [b, a]
+      wgt.setComponent(v, keep, Math.abs(wa - wb))
+      idx.setComponent(v, swap, hi)
+      wgt.setComponent(v, swap, 2 * m)
+    }
+  }
+  idx.needsUpdate = true
+  wgt.needsUpdate = true
+  mesh.geometry = geo
+  mesh.bind(new THREE.Skeleton(bones, inverses), mesh.bindMatrix)
+  return helpers
+}
+
+const _d = new THREE.Quaternion()
 const _q = new THREE.Quaternion()
 const _e = new THREE.Euler()
 const _id = new THREE.Quaternion()
@@ -113,10 +168,15 @@ function buildRig(scene) {
   const drive = new Map()
   for (const [joint, list] of Object.entries(MAP)) for (const [name, share] of list) if (byName[name]) drive.set(byName[name], [joint, share])
 
+  const halves = []
+  root.traverse((o) => {
+    if (o.isSkinnedMesh) halves.push(...addHalfJoints(o, byName))
+  })
+
   // bones from the root down, so parents are solved before children
   const ordered = []
   const hips = byName.Hips
-  hips.traverse((o) => o.isBone && ordered.push(o))
+  hips.traverse((o) => o.isBone && rest.has(o) && ordered.push(o))
 
   const turn = new Map() // accumulated turn of each bone in the upright frame
   const world = new Map()
@@ -140,6 +200,11 @@ function buildRig(scene) {
       const pw = world.get(b.parent) || restParent.get(b)
       b.quaternion.copy(pw.clone().invert().multiply(w))
     }
+    for (const { helper, joint, rest } of halves) {
+      _d.copy(joint.quaternion).multiply(_q.copy(rest).invert())
+      helper.quaternion.slerpQuaternions(_id, _d, 0.5)
+    }
+
     // creases follow how far the joints bend
     for (const [k, s] of [[0, 'L'], [1, 'R']]) {
       folds.uElbow.value[k] = Math.min(1, Math.hypot(p[`foreArm${s}.x`] || 0, p[`foreArm${s}.z`] || 0) / 1.6)
