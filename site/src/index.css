@@ -1,0 +1,198 @@
+:root {
+  --paper: #f4efe6;
+  --paper-2: #ebe4d8;
+  --ink: #2d2a26;
+  --ink-soft: #5c564e;
+  --line: #d8cfc1;
+  --accent: #5f6b4c; /* olive, like Mari's shirt */
+  --accent-ink: #ffffff;
+  --card: #fbf8f3;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; background: var(--paper); }
+
+h1, h2, h3 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.6rem;
+  line-height: 1.12;
+}
+h1 { font-size: clamp(2.4rem, 5.5vw, 4.2rem); }
+h2 { font-size: clamp(1.9rem, 4vw, 3rem); }
+h3 { font-size: 1.2rem; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem clamp(1rem, 4vw, 3rem);
+  background: rgba(244, 239, 230, 0.86);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-family: Georgia, serif; font-size: 1.3rem; font-weight: 600; color: var(--ink); text-decoration: none; }
+.topbar nav { display: flex; gap: clamp(0.8rem, 2vw, 1.8rem); }
+.topbar nav a { color: var(--ink-soft); text-decoration: none; font-size: 0.95rem; }
+.topbar nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- sections ---------- */
+.section {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 6rem clamp(1.2rem, 6vw, 6rem) 4rem;
+  border-bottom: 1px solid var(--line);
+}
+.section:nth-child(even) { background: var(--paper-2); }
+.section-left { justify-content: flex-start; }
+.section-right { justify-content: flex-end; }
+.panel { width: min(520px, 100%); }
+.kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.78rem;
+  color: var(--accent);
+  font-weight: 600;
+  margin: 0 0 0.8rem;
+}
+.body { font-size: 1.12rem; line-height: 1.7; color: var(--ink-soft); margin: 0; }
+.scroll-hint { margin-top: 2.5rem; color: var(--ink-soft); font-size: 0.95rem; animation: hint 2s ease-in-out infinite; }
+@keyframes hint { 50% { transform: translateY(6px); } }
+
+.cards { display: grid; gap: 1rem; margin-top: 1.4rem; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1.1rem 1.3rem;
+}
+.card p { margin: 0; color: var(--ink-soft); line-height: 1.6; }
+
+.steps { list-style: none; padding: 0; margin: 1.6rem 0 0; border-left: 2px solid var(--line); }
+.steps li { position: relative; padding: 0 0 1.4rem 1.4rem; display: grid; gap: 0.2rem; }
+.steps li::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 0.35rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+}
+.steps strong { font-family: Georgia, serif; font-size: 1.1rem; }
+.steps span { color: var(--ink-soft); line-height: 1.6; }
+
+.contact { display: grid; gap: 0.7rem; margin-top: 1.6rem; }
+.contact input, .contact textarea {
+  font: inherit;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  resize: vertical;
+}
+.contact input:focus, .contact textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.contact button {
+  justify-self: start;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.75rem 1.4rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.contact button:hover { filter: brightness(1.08); }
+
+.footer { padding: 2rem; text-align: center; color: var(--ink-soft); font-size: 0.9rem; }
+
+/* ---------- 3D stage & speech bubble ---------- */
+.stage {
+  position: fixed !important;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+.bubble-anchor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  pointer-events: none;
+  will-change: transform;
+}
+.bubble {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  transform: translateX(-50%) scale(0.6);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  white-space: nowrap;
+  max-width: 80vw;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 0.7rem 1.1rem;
+  font-size: clamp(0.95rem, 1.6vw, 1.15rem);
+  font-weight: 500;
+  box-shadow: 0 6px 18px rgba(60, 45, 30, 0.12);
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: translateX(-50%) rotate(45deg);
+}
+.bubble.is-on { animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+@keyframes pop {
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+/* ---------- loader ---------- */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  gap: 1rem;
+  background: var(--paper);
+  color: var(--ink-soft);
+  text-align: center;
+  transition: opacity 0.6s ease, visibility 0.6s;
+}
+.loader p { margin: 0; font-family: Georgia, serif; font-size: 1.2rem; }
+.loader-bar { width: 200px; height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.loader-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+.loader.is-hidden { opacity: 0; visibility: hidden; }
+
+/* ---------- phones: text on top, Mari walks along the bottom ---------- */
+@media (max-width: 760px) {
+  .topbar nav { display: none; }
+  .section { align-items: flex-start; padding-top: 5.5rem; padding-bottom: 42vh; }
+  .section-left, .section-right { justify-content: center; }
+  .bubble { white-space: normal; width: max-content; max-width: 70vw; text-align: center; }
+}
