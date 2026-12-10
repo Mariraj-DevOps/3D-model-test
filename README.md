@@ -32,13 +32,14 @@ Available emotions: `wave`, `happy`, `excited`, `thinking`, `point`, `nod`, `shy
 
 ## How the animation works
 
-The original model had no skeleton, so `site/scripts/rig-model.mjs` adds one: hips, chest, head, and for each side a shoulder plus
-shoulder → elbow → wrist and hip → knee → ankle. Each part of the body is attached to its bone, so arms and legs
-move as solid pieces and bend only at the joints. The joint positions were measured from the mesh.
+Mari is rigged with Mixamo (`site/public/models/mari-mixamo.glb`), so he has a real skeleton: spine, neck and head,
+shoulders, upper arms, elbows, wrists, legs, knees and feet, with smooth skin weights. That is what makes the
+elbows, wrists and knees bend cleanly.
 
-Elbows and knees also have helper bones that turn half as far as the joint, which keeps them round instead
-of pinching. The rig script reads the model's colour texture to tell skin from cloth, so the sleeves and trousers
-(never the skin) get soft creases that appear as the elbows, shoulders and knees bend.
+The poses are written as simple joint turns (raise an arm, bend an elbow, roll the palm) and
+`site/src/components/Character.jsx` passes them on to the Mixamo bones. The chest turn is spread over the three spine
+bones, and the head turn over the neck and head, so the body bends in a smooth curve. The sleeves and trousers (never
+the skin) also get soft creases that appear as the elbows, shoulders and knees bend.
 
 - `site/src/poses.js` – all the body language: the walk cycle (knees bend, feet stay flat on the floor) and each feeling
 - `site/src/components/Stage.jsx` – the intro, scroll tracking, walking between sections and speech bubbles
@@ -46,10 +47,14 @@ of pinching. The rig script reads the model's colour texture to tell skin from c
 To preview one feeling on its own, open the page with `?pose=wave` (or `happy`, `excited`, `thinking`, `point`, `shy`,
 `nod`, `calm`, `walk`). Add `&yaw=1.57` to see it from the side.
 
-To rebuild the model from the original file:
+To rebuild the model from the Mixamo file (`Mari.fbx`) and the original model (`Mari.glb`, used for its textures and
+crease data):
 
 ```bash
 cd site
-node scripts/rig-model.mjs Mari.glb mari-rigged.glb
-npx gltf-transform optimize mari-rigged.glb public/models/mari.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify false
+node scripts/rig-model.mjs Mari.glb creases.glb
+node scripts/fbx-to-glb.mjs Mari.fbx mixamo-raw.glb
+npx gltf-transform weld mixamo-raw.glb mixamo-weld.glb
+node scripts/import-mixamo.mjs mixamo-weld.glb Mari.glb creases.glb mari-full.glb
+npx gltf-transform optimize mari-full.glb public/models/mari-mixamo.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify false
 ```

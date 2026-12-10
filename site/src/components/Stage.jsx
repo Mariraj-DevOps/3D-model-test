@@ -39,8 +39,7 @@ function Director({ bubbleRef, onSay }) {
   const outer = useRef()
   const inner = useRef()
   const shadow = useRef()
-  const bonesRef = useRef(null)
-  const foldRef = useRef(null)
+  const rigRef = useRef(null)
 
   const s = useRef({
     mode: 'enter', // enter -> intro -> tour
@@ -92,8 +91,8 @@ function Director({ bubbleRef, onSay }) {
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20)
     const st = s.current
-    const bones = bonesRef.current
-    if (!outer.current || !bones) return
+    const rig = rigRef.current
+    if (!outer.current || !rig) return
 
     const vp = state.viewport.getCurrentViewport(state.camera, [0, 0, 0])
     const narrow = vp.aspect < 0.85
@@ -224,29 +223,7 @@ function Director({ bubbleRef, onSay }) {
       const target = (feel[k] || 0) * (1 - w) + (walking[k] || 0) * w
       p[k] = damp(p[k], target, 14, dt)
     }
-    for (const name in bones) {
-      if (p[`${name}.x`] === undefined) continue // helper bones are set below
-      bones[name].rotation.set(p[`${name}.x`], p[`${name}.y`], p[`${name}.z`])
-    }
-    // helpers turn half way and swell a little, so elbows and knees stay round
-    const folds = foldRef.current
-    for (const side of ["L", "R"]) {
-      // the forearm follows the palm turn gradually, from elbow to wrist
-      bones[`twist${side}`].rotation.set(0, bones[`hand${side}`].rotation.y, 0)
-      const fore = bones[`foreArm${side}`].rotation
-      const elbowBend = Math.hypot(fore.x, fore.z)
-      bones[`elbow${side}`].rotation.set(fore.x * 0.5, fore.y * 0.5, fore.z * 0.5)
-      bones[`elbow${side}`].scale.setScalar(1 + 0.08 * Math.min(elbowBend, 2))
-      const shin = bones[`shin${side}`].rotation
-      bones[`knee${side}`].rotation.set(shin.x * 0.5, 0, 0)
-      bones[`knee${side}`].scale.setScalar(1 + 0.06 * Math.min(Math.abs(shin.x), 2))
-      if (folds) {
-        const k = side === 'L' ? 0 : 1
-        folds.uElbow.value[k] = Math.min(1, elbowBend / 1.6)
-        folds.uShoulder.value[k] = Math.min(1, Math.max(0, Math.abs(bones[`upperArm${side}`].rotation.z) - 0.3))
-        folds.uKnee.value[k] = Math.min(1, Math.abs(shin.x) / 1.2)
-      }
-    }
+    rig.applyPose(p)
 
     const lift = p.lift * MODEL_HEIGHT * scale
     outer.current.position.set(st.x, groundY + lift, 0)
@@ -276,7 +253,7 @@ function Director({ bubbleRef, onSay }) {
       </mesh>
       <group ref={outer}>
         <group ref={inner}>
-          <Character bonesRef={bonesRef} foldRef={foldRef} />
+          <Character rigRef={rigRef} />
         </group>
       </group>
     </>
