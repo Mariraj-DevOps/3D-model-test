@@ -86,7 +86,7 @@ export const emotions = {
     const o = {}
     // right hand up beside the head, waving from the elbow
     // upper arm low and out, arm rolled so the palm faces us, elbow bent up, waving from the elbow
-    arm(o, 'R', { raise: 0.72, swing: 0.15, twist: 1.5, bend: 1.75 + 0.25 * Math.sin(e * 8), wrist: 0.06 * Math.sin(e * 8 - 0.8) })
+    arm(o, 'R', { raise: 1.05, swing: 0.1, twist: 1.5, bend: 1.25 + 0.2 * Math.sin(e * 8), wrist: 0.06 * Math.sin(e * 8 - 0.8) })
     arm(o, 'L', { raise: -0.03, bend: 0.25 })
     body(o, { tilt: -0.12, side: -0.05, nod: -0.05 + 0.03 * Math.sin(e * 4.5) })
     return o
@@ -110,8 +110,8 @@ export const emotions = {
     // both arms up in a big "yay!"
     const up = 0.75 + 0.25 * air
     // elbows out at chest height, forearms up, open palms to the front
-    arm(o, 'L', { raise: 0.55 + 0.2 * up, swing: 0.15, twist: 1.5, bend: 1.75 + 0.3 * up })
-    arm(o, 'R', { raise: 0.55 + 0.2 * up, swing: 0.15, twist: 1.5, bend: 1.75 + 0.3 * up })
+    arm(o, 'L', { raise: 0.9 + 0.2 * up, swing: 0.1, twist: 1.5, bend: 1.3 + 0.2 * up })
+    arm(o, 'R', { raise: 0.9 + 0.2 * up, swing: 0.1, twist: 1.5, bend: 1.3 + 0.2 * up })
     body(o, { nod: -0.15, tilt: 0.06 * Math.sin(e * 5) })
     return o
   },
