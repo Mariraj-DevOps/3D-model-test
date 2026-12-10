@@ -2,7 +2,8 @@
 //
 // Arm settings:  raise = lift the whole arm out to the side,  swing = lift it forwards,
 //                bend  = bend the elbow forwards,             lift  = bend the elbow outwards/up,
-//                wrist = bend the hand outwards,              twist = roll the upper arm,
+//                wrist = bend the hand outwards,              twist = roll the whole arm at the shoulder
+//                        (1.57 turns the palm to face forwards, so a bent elbow lifts the hand up beside the head),
 //                palm  = turn the hand at the wrist (positive turns the palm to face forwards).
 // Lifting an arm high also lifts the shoulder a little, like a real body does.
 // Leg settings:  swing = lift the thigh forwards,  knee = bend the knee,  toe = point the toes down
@@ -84,8 +85,8 @@ export const emotions = {
   wave: (e) => {
     const o = {}
     // right hand up beside the head, waving from the elbow
-    // upper arm stays low and out, forearm up, waving from the elbow
-    arm(o, 'R', { raise: 0.62, swing: 0.25, lift: 2.0 + 0.28 * Math.sin(e * 8), wrist: 0.12 * Math.sin(e * 8 - 0.8), palm: 1.35 })
+    // upper arm low and out, arm rolled so the palm faces us, elbow bent up, waving from the elbow
+    arm(o, 'R', { raise: 0.72, swing: 0.15, twist: 1.5, bend: 1.75 + 0.25 * Math.sin(e * 8), wrist: 0.06 * Math.sin(e * 8 - 0.8) })
     arm(o, 'L', { raise: -0.03, bend: 0.25 })
     body(o, { tilt: -0.12, side: -0.05, nod: -0.05 + 0.03 * Math.sin(e * 4.5) })
     return o
@@ -109,8 +110,8 @@ export const emotions = {
     // both arms up in a big "yay!"
     const up = 0.75 + 0.25 * air
     // elbows out at chest height, forearms up, open palms to the front
-    arm(o, 'L', { raise: 0.55 + 0.2 * up, swing: 0.2, lift: 1.75 + 0.3 * up, wrist: 0.15, palm: 1.35 })
-    arm(o, 'R', { raise: 0.55 + 0.2 * up, swing: 0.2, lift: 1.75 + 0.3 * up, wrist: 0.15, palm: 1.35 })
+    arm(o, 'L', { raise: 0.55 + 0.2 * up, swing: 0.15, twist: 1.5, bend: 1.75 + 0.3 * up })
+    arm(o, 'R', { raise: 0.55 + 0.2 * up, swing: 0.15, twist: 1.5, bend: 1.75 + 0.3 * up })
     body(o, { nod: -0.15, tilt: 0.06 * Math.sin(e * 5) })
     return o
   },

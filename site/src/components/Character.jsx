@@ -7,12 +7,12 @@ export const MODEL_URL = '/models/mari.glb'
 // The model is rigged by scripts/rig-model.mjs with these bones:
 // hips > chest > head, chest > shoulderL/R > upperArmL/R > foreArmL/R > handL/R,
 // hips > thighL/R > shinL/R > footL/R.  L is his left (+X), R is his right (-X).
-// elbowL/R and kneeL/R are helpers that turn half as far as the joint, to keep it round.
+// twistL/R turn the forearm along with the palm; elbowL/R and kneeL/R are helpers that turn half as far as the joint, to keep it round.
 // He faces +Z, his feet stand on y = 0 and he is 1.25 units tall.
 export const BONE_NAMES = [
   'hips', 'chest', 'head',
-  'shoulderL', 'upperArmL', 'foreArmL', 'elbowL', 'handL',
-  'shoulderR', 'upperArmR', 'foreArmR', 'elbowR', 'handR',
+  'shoulderL', 'upperArmL', 'foreArmL', 'elbowL', 'twistL', 'handL',
+  'shoulderR', 'upperArmR', 'foreArmR', 'elbowR', 'twistR', 'handR',
   'thighL', 'shinL', 'kneeL', 'footL', 'thighR', 'shinR', 'kneeR', 'footR',
 ]
 
@@ -41,8 +41,8 @@ export function Character({ bonesRef, foldRef }) {
     root.traverse((o) => {
       if (o.isBone && BONE_NAMES.includes(o.name)) {
         bones[o.name] = o
-        // hands turn around their own length first (palm up/down), then bend
-        if (o.name.startsWith('hand')) o.rotation.order = 'ZXY'
+        // hands and upper arms turn around their own length first (twist), then swing and lift
+        if (o.name.startsWith('hand') || o.name.startsWith('upperArm')) o.rotation.order = 'ZXY'
       }
       if (o.isMesh) {
         o.frustumCulled = false

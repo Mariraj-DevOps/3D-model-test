@@ -231,6 +231,8 @@ function Director({ bubbleRef, onSay }) {
     // helpers turn half way and swell a little, so elbows and knees stay round
     const folds = foldRef.current
     for (const side of ["L", "R"]) {
+      // the forearm follows the palm turn gradually, from elbow to wrist
+      bones[`twist${side}`].rotation.set(0, bones[`hand${side}`].rotation.y, 0)
       const fore = bones[`foreArm${side}`].rotation
       const elbowBend = Math.hypot(fore.x, fore.z)
       bones[`elbow${side}`].rotation.set(fore.x * 0.5, fore.y * 0.5, fore.z * 0.5)

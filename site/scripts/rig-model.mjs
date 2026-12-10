@@ -54,6 +54,7 @@ const J = {
   shoulder: { t: 0.44, z: 0.06, x: -0.02 },
   upperArm: { t: 0.415, z: 0.15, x: -0.025 },
   foreArm: { t: 0.342, z: 0.168, x: -0.03 }, // just under the rolled sleeve cuff (sleeve starts at 0.36)
+  twist: { t: 0.312, z: 0.176, x: -0.024 }, // middle of the forearm
   hand: { t: 0.285, z: 0.183, x: -0.018 },
   thigh: { t: 0.235, z: 0.058, x: 0.01 },
   shin: { t: 0.12, z: 0.075, x: 0.005 },
@@ -77,6 +78,8 @@ for (const [s, sign] of [['L', -1], ['R', 1]]) {
   // helper that turns half as far as the forearm and keeps the elbow round
   defs.push([`elbow${s}`, `upperArm${s}`, J.foreArm, sign])
   defs.push([`hand${s}`, `foreArm${s}`, J.hand, sign])
+  // turns the forearm gradually, so turning the palm doesn't wring the wrist
+  defs.push([`twist${s}`, `foreArm${s}`, J.twist, sign])
   defs.push([`thigh${s}`, 'hips', J.thigh, sign])
   defs.push([`shin${s}`, `thigh${s}`, J.shin, sign])
   defs.push([`knee${s}`, `thigh${s}`, J.shin, sign])
@@ -149,6 +152,11 @@ for (let i = 0; i < count; i++) {
     // upper arm <-> forearm through the elbow helper, then forearm -> hand
     joint(`upperArm${s}`, `foreArm${s}`, `elbow${s}`, arm * (1 - hand), (fore - hand) / Math.max(1e-6, 1 - hand))
     w[index[`hand${s}`]] += arm * hand
+    // the forearm turns more and more towards the wrist, like a real one
+    const turn = Math.min(1, Math.max(0, (J.foreArm.t - t) / (J.foreArm.t - J.hand.t)))
+    const fw = w[index[`foreArm${s}`]]
+    w[index[`twist${s}`]] += fw * turn
+    w[index[`foreArm${s}`]] = fw * (1 - turn)
     // creases: around the elbow and the top of the arm
     const ang = Math.atan2(x / H - J.foreArm.x, az - J.foreArm.z)
     const cloth = isSkin(i) ? 0 : 1
