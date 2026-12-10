@@ -40,6 +40,7 @@ function Director({ bubbleRef, onSay }) {
   const inner = useRef()
   const shadow = useRef()
   const bonesRef = useRef(null)
+  const foldRef = useRef(null)
 
   const s = useRef({
     mode: 'enter', // enter -> intro -> tour
@@ -224,7 +225,25 @@ function Director({ bubbleRef, onSay }) {
       p[k] = damp(p[k], target, 14, dt)
     }
     for (const name in bones) {
+      if (p[`${name}.x`] === undefined) continue // helper bones are set below
       bones[name].rotation.set(p[`${name}.x`], p[`${name}.y`], p[`${name}.z`])
+    }
+    // helpers turn half way and swell a little, so elbows and knees stay round
+    const folds = foldRef.current
+    for (const side of ["L", "R"]) {
+      const fore = bones[`foreArm${side}`].rotation
+      const elbowBend = Math.hypot(fore.x, fore.z)
+      bones[`elbow${side}`].rotation.set(fore.x * 0.5, fore.y * 0.5, fore.z * 0.5)
+      bones[`elbow${side}`].scale.setScalar(1 + 0.08 * Math.min(elbowBend, 2))
+      const shin = bones[`shin${side}`].rotation
+      bones[`knee${side}`].rotation.set(shin.x * 0.5, 0, 0)
+      bones[`knee${side}`].scale.setScalar(1 + 0.06 * Math.min(Math.abs(shin.x), 2))
+      if (folds) {
+        const k = side === 'L' ? 0 : 1
+        folds.uElbow.value[k] = Math.min(1, elbowBend / 1.6)
+        folds.uShoulder.value[k] = Math.min(1, Math.max(0, Math.abs(bones[`upperArm${side}`].rotation.z) - 0.3))
+        folds.uKnee.value[k] = Math.min(1, Math.abs(shin.x) / 1.2)
+      }
     }
 
     const lift = p.lift * MODEL_HEIGHT * scale
@@ -255,7 +274,7 @@ function Director({ bubbleRef, onSay }) {
       </mesh>
       <group ref={outer}>
         <group ref={inner}>
-          <Character bonesRef={bonesRef} />
+          <Character bonesRef={bonesRef} foldRef={foldRef} />
         </group>
       </group>
     </>

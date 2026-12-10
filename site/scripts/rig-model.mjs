@@ -6,6 +6,7 @@
 // The input model looks along +X with its right side on +Z. The output is turned to look along +Z
 // (glTF's usual front), feet standing on y = 0, and the original scale is baked in.
 import { NodeIO } from '@gltf-transform/core'
+import sharp from 'sharp'
 
 const [, , input, output] = process.argv
 const io = new NodeIO()
@@ -16,6 +17,19 @@ const meshNode = root.listNodes().find((n) => n.getMesh())
 const prim = meshNode.getMesh().listPrimitives()[0]
 const scale = meshNode.getScale()[0]
 meshNode.setScale([1, 1, 1])
+
+// which vertices are skin (orange) and which are cloth, read from the colour texture,
+// so creases only appear on the shirt and trousers
+const tex = prim.getMaterial().getBaseColorTexture()
+const img = await sharp(Buffer.from(tex.getImage())).raw().toBuffer({ resolveWithObject: true })
+const uvAcc = prim.getAttribute('TEXCOORD_0')
+const isSkin = (i) => {
+  const u = uvAcc.getElement(i, [0, 0])
+  const px = Math.min(img.info.width - 1, Math.floor(u[0] * img.info.width))
+  const py = Math.min(img.info.height - 1, Math.floor(u[1] * img.info.height))
+  const o = (py * img.info.width + px) * img.info.channels
+  return img.data[o] > img.data[o + 1] + 25
+}
 
 const posAcc = prim.getAttribute('POSITION')
 const nrmAcc = prim.getAttribute('NORMAL')
@@ -39,7 +53,7 @@ const J = {
   head: { t: 0.48, z: 0, x: 0 },
   shoulder: { t: 0.44, z: 0.06, x: -0.02 },
   upperArm: { t: 0.415, z: 0.15, x: -0.025 },
-  foreArm: { t: 0.35, z: 0.168, x: -0.03 },
+  foreArm: { t: 0.342, z: 0.168, x: -0.03 }, // just under the rolled sleeve cuff (sleeve starts at 0.36)
   hand: { t: 0.285, z: 0.183, x: -0.018 },
   thigh: { t: 0.235, z: 0.058, x: 0.01 },
   shin: { t: 0.12, z: 0.075, x: 0.005 },
@@ -60,9 +74,12 @@ for (const [s, sign] of [['L', -1], ['R', 1]]) {
   defs.push([`shoulder${s}`, 'chest', J.shoulder, sign])
   defs.push([`upperArm${s}`, `shoulder${s}`, J.upperArm, sign])
   defs.push([`foreArm${s}`, `upperArm${s}`, J.foreArm, sign])
+  // helper that turns half as far as the forearm and keeps the elbow round
+  defs.push([`elbow${s}`, `upperArm${s}`, J.foreArm, sign])
   defs.push([`hand${s}`, `foreArm${s}`, J.hand, sign])
   defs.push([`thigh${s}`, 'hips', J.thigh, sign])
   defs.push([`shin${s}`, `thigh${s}`, J.shin, sign])
+  defs.push([`knee${s}`, `thigh${s}`, J.shin, sign])
   defs.push([`foot${s}`, `shin${s}`, J.foot, sign])
 }
 const index = Object.fromEntries(defs.map((d, i) => [d[0], i]))
@@ -95,6 +112,18 @@ const weights = new Float32Array(count * 4)
 const w = new Float32Array(defs.length)
 const newP = new Float32Array(count * 3)
 const newN = new Float32Array(count * 3)
+// fold data for the shader: x = elbow, y = shoulder, z = knee (positive = his left, negative = his right),
+// w = where the crease ripples fall (0..1, repeats)
+const fold = new Float32Array(count * 4)
+const gauss = (d, r) => Math.exp(-((d / r) ** 2))
+const frac = (v) => v - Math.floor(v)
+// split a joint's blend so the middle follows the half-turning helper bone
+function joint(parentKey, childKey, helperKey, amount, childShare) {
+  const helper = 0.85 * (1 - Math.abs(2 * childShare - 1))
+  w[index[parentKey]] += amount * (1 - childShare - helper / 2)
+  w[index[childKey]] += amount * (childShare - helper / 2)
+  w[index[helperKey]] += amount * helper
+}
 
 for (let i = 0; i < count; i++) {
   const x = P[i * 3]
@@ -112,26 +141,37 @@ for (let i = 0; i < count; i++) {
   else if (t >= 0.315 && t < 0.47) arm = ss(0.118, 0.142, az) * (1 - ss(0.435, 0.47, t))
   const head = ss(0.465, 0.515, t) * (1 - arm)
 
+  const sideSign = s === 'L' ? 1 : -1
   if (arm > 0) {
-    const fore = 1 - ss(J.foreArm.t - 0.016, J.foreArm.t + 0.016, t)
+    // the sleeve above the cuff stays with the upper arm, the bare forearm takes the bend
+    const fore = 1 - ss(J.foreArm.t - 0.03, J.foreArm.t + 0.012, t)
     const hand = 1 - ss(J.hand.t - 0.01, J.hand.t + 0.01, t)
-    w[index[`upperArm${s}`]] += arm * (1 - fore)
-    w[index[`foreArm${s}`]] += arm * (fore - hand)
+    // upper arm <-> forearm through the elbow helper, then forearm -> hand
+    joint(`upperArm${s}`, `foreArm${s}`, `elbow${s}`, arm * (1 - hand), (fore - hand) / Math.max(1e-6, 1 - hand))
     w[index[`hand${s}`]] += arm * hand
+    // creases: around the elbow and the top of the arm
+    const ang = Math.atan2(x / H - J.foreArm.x, az - J.foreArm.z)
+    const cloth = isSkin(i) ? 0 : 1
+    fold[i * 4] = sideSign * arm * cloth * gauss(t - 0.38, 0.03)
+    fold[i * 4 + 1] = sideSign * arm * cloth * gauss(t - 0.415, 0.03)
+    fold[i * 4 + 3] = frac((t - 0.36) / 0.016 + 0.45 * Math.sin(2 * ang) + 0.2 * Math.sin(5 * ang + 1))
   }
   w[index.head] += head
   const body = 1 - arm - head
   if (body > 0) {
     const leg = 1 - ss(0.2, 0.262, t)
     const right = ss(-0.012, 0.012, z / H)
-    const shin = 1 - ss(J.shin.t - 0.02, J.shin.t + 0.02, t)
+    const shin = 1 - ss(J.shin.t - 0.028, J.shin.t + 0.028, t)
     const foot = 1 - ss(J.foot.t - 0.012, J.foot.t + 0.012, t)
     for (const [side, share] of [['R', right], ['L', 1 - right]]) {
       const k = body * leg * share
-      w[index[`thigh${side}`]] += k * (1 - shin)
-      w[index[`shin${side}`]] += k * (shin - foot)
+      joint(`thigh${side}`, `shin${side}`, `knee${side}`, k * (1 - foot), (shin - foot) / Math.max(1e-6, 1 - foot))
       w[index[`foot${side}`]] += k * foot
     }
+    const legSide = z >= 0 ? -1 : 1
+    const kang = Math.atan2(x / H - J.shin.x, Math.abs(z) / H - J.shin.z)
+    fold[i * 4 + 2] = legSide * body * leg * gauss(t - J.shin.t, 0.03) * (1 - foot) * (isSkin(i) ? 0 : 1)
+    if (!fold[i * 4 + 3]) fold[i * 4 + 3] = frac((t - J.shin.t) / 0.02 + 0.45 * Math.sin(2 * kang) + 0.2 * Math.sin(5 * kang + 2))
     const torso = body * (1 - leg)
     const chest = ss(0.29, 0.37, t)
     // the top outer corner of the chest moves with the shoulder bone, so lifting an arm
@@ -158,6 +198,7 @@ posAcc.setArray(newP)
 nrmAcc.setArray(newN)
 prim.setAttribute('JOINTS_0', doc.createAccessor().setType('VEC4').setArray(joints).setBuffer(buffer))
 prim.setAttribute('WEIGHTS_0', doc.createAccessor().setType('VEC4').setArray(weights).setBuffer(buffer))
+prim.setAttribute('_FOLD', doc.createAccessor().setType('VEC4').setArray(fold).setBuffer(buffer))
 
 await io.write(output, doc)
 console.log(`rigged ${count} vertices with ${defs.length} bones -> ${output}`)

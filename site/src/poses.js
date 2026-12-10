@@ -84,7 +84,8 @@ export const emotions = {
   wave: (e) => {
     const o = {}
     // right hand up beside the head, waving from the elbow
-    arm(o, 'R', { raise: 1.15, swing: 0.2, lift: 1.35 + 0.38 * Math.sin(e * 9), wrist: 0.15 * Math.sin(e * 9 - 0.8), palm: 1.4 })
+    // upper arm stays low and out, forearm up, waving from the elbow
+    arm(o, 'R', { raise: 0.62, swing: 0.25, lift: 2.0 + 0.28 * Math.sin(e * 8), wrist: 0.12 * Math.sin(e * 8 - 0.8), palm: 1.35 })
     arm(o, 'L', { raise: -0.03, bend: 0.25 })
     body(o, { tilt: -0.12, side: -0.05, nod: -0.05 + 0.03 * Math.sin(e * 4.5) })
     return o
@@ -107,8 +108,9 @@ export const emotions = {
     const air = hop(o, k, 0.09)
     // both arms up in a big "yay!"
     const up = 0.75 + 0.25 * air
-    arm(o, 'L', { raise: 1.9 * up, swing: 0.25, lift: 0.5 * up, wrist: 0.2, palm: 1.4 })
-    arm(o, 'R', { raise: 1.9 * up, swing: 0.25, lift: 0.5 * up, wrist: 0.2, palm: 1.4 })
+    // elbows out at chest height, forearms up, open palms to the front
+    arm(o, 'L', { raise: 0.55 + 0.2 * up, swing: 0.2, lift: 1.75 + 0.3 * up, wrist: 0.15, palm: 1.35 })
+    arm(o, 'R', { raise: 0.55 + 0.2 * up, swing: 0.2, lift: 1.75 + 0.3 * up, wrist: 0.15, palm: 1.35 })
     body(o, { nod: -0.15, tilt: 0.06 * Math.sin(e * 5) })
     return o
   },
@@ -116,7 +118,7 @@ export const emotions = {
   thinking: (e) => {
     const o = {}
     // right hand on the chin, left arm folded under it
-    arm(o, 'R', { raise: -0.15, swing: 1.05, bend: 2.2, lift: -0.6, wrist: 0.25 + 0.08 * Math.sin(e * 3) })
+    arm(o, 'R', { raise: -0.2, swing: 1.3, bend: 1.8, lift: -0.55, wrist: 0.25 + 0.08 * Math.sin(e * 3) })
     arm(o, 'L', { raise: -0.1, swing: 0.45, bend: 1.4, lift: -0.8 })
     body(o, { tilt: 0.22 + 0.03 * Math.sin(e * 1.4), turn: -0.25 + 0.08 * Math.sin(e * 0.7), nod: -0.12, hipTwist: 0.06 })
     leg(o, 'L', { swing: 0.05, knee: 0.15 })
@@ -128,7 +130,8 @@ export const emotions = {
     // point at the text block: his right arm points to the left of the screen
     const s = ctx.contentOnLeft ? 'R' : 'L'
     const other = s === 'R' ? 'L' : 'R'
-    arm(o, s, { raise: 1.25 + 0.05 * Math.sin(e * 6), swing: 0.4, bend: 0.25, palm: 1.5, wrist: 0.15 })
+    // open hand, palm up, presenting the text ("this way")
+    arm(o, s, { raise: 0.85 + 0.04 * Math.sin(e * 5), swing: 0.45, bend: 0.4, lift: 0.35, palm: 1.5, wrist: 0.2 })
     arm(o, other, { raise: -0.03, bend: 0.25 })
     const look = ctx.contentOnLeft ? -0.4 : 0.4
     body(o, { turn: -look, tilt: look * 0.2, twist: -look * 0.3 })

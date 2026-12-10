@@ -36,6 +36,10 @@ The original model had no skeleton, so `site/scripts/rig-model.mjs` adds one: hi
 shoulder → elbow → wrist and hip → knee → ankle. Each part of the body is attached to its bone, so arms and legs
 move as solid pieces and bend only at the joints. The joint positions were measured from the mesh.
 
+Elbows and knees also have helper bones that turn half as far as the joint, which keeps them round instead
+of pinching. The rig script reads the model's colour texture to tell skin from cloth, so the sleeves and trousers
+(never the skin) get soft creases that appear as the elbows, shoulders and knees bend.
+
 - `site/src/poses.js` – all the body language: the walk cycle (knees bend, feet stay flat on the floor) and each feeling
 - `site/src/components/Stage.jsx` – the intro, scroll tracking, walking between sections and speech bubbles
 
