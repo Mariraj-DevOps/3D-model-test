@@ -1,7 +1,7 @@
 import { Suspense, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Character } from './Character.jsx'
+import { Character, CHARACTERS } from './Character.jsx'
 import { intro, sections, walkingLines } from '../content.js'
 import { emotions, walkPose, POSE_KEYS, MODEL_HEIGHT } from '../poses.js'
 
@@ -15,10 +15,21 @@ const smooth = (e0, e1, x) => {
   return t * t * (3 - 2 * t)
 }
 
-// preview a single feeling: add ?pose=wave (or happy, excited, thinking, point, nod, shy, calm, walk) to the URL
+// preview a single feeling: add ?pose=wave (or happy, excited, thinking, point, nod, shy, calm, walk) to the URL;
+// add &char=candy to see Candy alone, &char=mari for Mari alone
 const PARAMS = new URLSearchParams(window.location.search)
 const PREVIEW = PARAMS.get('pose')
 const PREVIEW_YAW = Number(PARAMS.get('yaw') || 0)
+const ONLY = PARAMS.get('char')
+
+// the two characters: which side of each section's spot they stand on (in model heights), and how they act
+const CAST = [
+  { who: 'mari', side: -0.42, talksWhileWalking: true, lag: 0 },
+  { who: 'candy', side: 0.42, talksWhileWalking: false, lag: 0.35 },
+]
+const cast = CHARACTERS[ONLY] ? [{ ...(CAST.find((c) => c.who === ONLY) || CAST[0]), who: ONLY }] : CAST
+const PER_LINE = 2.8 // seconds each speech bubble line stays up
+const introEnd = intro.reduce((t, step) => t + step.hold, 0)
 
 function readSections() {
   const els = Array.from(document.querySelectorAll('[data-section]'))
@@ -35,7 +46,7 @@ function readSections() {
   return { pos: centers.length - 1 }
 }
 
-function Director({ bubbleRef, onSay }) {
+function Director({ who, side, talksWhileWalking, lag, alone, team, bubbleRef, onSay }) {
   const outer = useRef()
   const inner = useRef()
   const shadow = useRef()
@@ -53,7 +64,7 @@ function Director({ bubbleRef, onSay }) {
     introStep: 0,
     emotion: 'calm',
     emotionT: 0,
-    lineStart: 0,
+    lineDelay: 0,
     lines: [],
     section: -1,
     said: null,
@@ -79,14 +90,17 @@ function Director({ bubbleRef, onSay }) {
     onSay(text)
   }
 
-  const setEmotion = (name, lines = []) => {
+  // lines start after `delay` seconds (so the other character can finish speaking first)
+  const setEmotion = (name, lines = [], delay = 0) => {
     const st = s.current
     st.emotion = name
     st.emotionT = 0
     st.lines = lines
-    st.lineStart = 0
-    if (lines.length) say(lines[0])
+    st.lineDelay = delay
+    if (lines.length && !delay) say(lines[0])
   }
+  // what this character does in a section or an intro step
+  const part = (entry) => entry?.[who] || { emotion: 'calm' }
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20)
@@ -98,11 +112,12 @@ function Director({ bubbleRef, onSay }) {
     const narrow = vp.aspect < 0.85
     const scale = ((narrow ? 0.3 : 0.44) * vp.height) / MODEL_HEIGHT
     const groundY = -vp.height / 2 + vp.height * (narrow ? 0.04 : 0.07)
-    const spotToX = (f) => (f - 0.5) * vp.width
+    const offset = alone ? 0 : side * MODEL_HEIGHT * scale
+    const spotToX = (f) => (f - 0.5) * vp.width + offset
     if (st.x === null) {
-      // walk in from whichever screen edge is closest to his first spot
+      // walk in from whichever screen edge is closest to the first spot (the second one a little behind)
       const fromRight = sections[0].spot >= 0.5
-      st.x = (fromRight ? 1 : -1) * (vp.width / 2 + MODEL_HEIGHT * scale)
+      st.x = (fromRight ? 1 : -1) * (vp.width / 2 + MODEL_HEIGHT * scale * (1 + lag * 2))
     }
 
     // ------------------------------------------------ where should Mari be?
@@ -112,7 +127,7 @@ function Director({ bubbleRef, onSay }) {
 
     if (PREVIEW && st.mode !== 'preview') {
       st.mode = 'preview'
-      st.x = 0
+      st.x = offset
       st.emotion = PREVIEW === 'walk' ? 'calm' : PREVIEW
       st.emotionT = 0
     }
@@ -133,7 +148,7 @@ function Director({ bubbleRef, onSay }) {
     }
 
     // ------------------------------------------------ walk towards it
-    const maxSpeed = 1.15 * scale * (narrow ? 1.6 : 1)
+    const maxSpeed = 1.15 * scale * (narrow ? 1.6 : 1) * (1 - lag * 0.15)
     const dx = targetX - st.x
     const wantVel = Math.abs(dx) < 0.01 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx) * 3.2, maxSpeed)
     st.vel = damp(st.vel, wantVel, 8, dt)
@@ -145,7 +160,9 @@ function Director({ bubbleRef, onSay }) {
       st.walk = 1
       st.phase += dt * 7
     }
-    const targetYaw = moving ? FACE_CAMERA + Math.sign(st.vel) * TURN_WHILE_WALKING : FACE_CAMERA
+    // standing, they turn a little towards each other
+    const towardFriend = alone ? 0 : -Math.sign(side) * 0.22
+    const targetYaw = moving ? FACE_CAMERA + Math.sign(st.vel) * TURN_WHILE_WALKING : FACE_CAMERA + towardFriend
     st.yaw = damp(st.yaw, PREVIEW ? PREVIEW_YAW : targetYaw, 6, dt)
 
     if (moving) {
@@ -162,31 +179,39 @@ function Director({ bubbleRef, onSay }) {
       // nothing to say, just show the pose
     } else if (st.mode === 'enter') {
       if (st.walkTime > 0.8) say('')
-      if (!moving && st.idleTime > 0.25) {
+      if (!moving && st.idleTime > 0.25) team.arrived.add(who)
+      // the intro starts once everyone has arrived; both follow the same clock
+      if (team.arrived.size >= team.size) {
         st.mode = 'intro'
-        st.introStep = 0
-        setEmotion(intro[0].emotion, [intro[0].say])
+        st.introStep = -1
       }
     } else if (st.mode === 'intro') {
-      const step = intro[st.introStep]
-      if (st.emotionT > step.hold) {
-        st.introStep++
-        if (st.introStep >= intro.length) {
-          st.mode = 'tour'
-          st.section = 0
-          setEmotion('calm')
-          st.lines = []
-          say('')
-        } else {
-          const n = intro[st.introStep]
-          setEmotion(n.emotion, [n.say])
-        }
+      if (who === team.leader) team.introT += dt
+      // which step of the intro the shared clock is in
+      let step = 0
+      let t = intro[0].hold
+      while (step < intro.length && team.introT >= t) {
+        step++
+        t += intro[step]?.hold ?? 0
+      }
+      if (step >= intro.length || team.introT >= introEnd) {
+        st.mode = 'tour'
+        st.section = 0
+        setEmotion('calm')
+        say('')
+      } else if (step !== st.introStep) {
+        st.introStep = step
+        const mine = part(intro[step])
+        // alone, a character says every line of the intro itself
+        const line = mine.say || (alone && Object.values(intro[step]).find((v) => v?.say)?.say)
+        setEmotion(mine.emotion, line ? [line] : [])
+        if (!line) say('')
       }
     } else {
       if (moving) {
         if (st.emotion !== 'calm') setEmotion('calm')
         st.section = -1
-        if (st.walkTime < 0.6 || st.walkTime > 3) {
+        if (!talksWhileWalking || st.walkTime < 0.6 || st.walkTime > 3) {
           say('')
           st.walkLine = null
         } else {
@@ -196,14 +221,18 @@ function Director({ bubbleRef, onSay }) {
       } else if (st.idleTime > 0.3 && st.section !== nearest) {
         st.section = nearest
         const sec = sections[nearest]
-        setEmotion(sec.emotion, sec.say)
+        const mine = part(sec)
+        // Mari speaks first; Candy waits until his lines are done
+        const before = who === 'candy' && !alone ? (sec.mari?.say?.length || 0) * PER_LINE : 0
+        setEmotion(mine.emotion, mine.say || [], before)
       }
       // advance bubble lines, then settle down
       if (st.lines.length) {
-        const per = 2.8
-        const idx = Math.floor(st.emotionT / per)
-        if (idx < st.lines.length) say(st.lines[idx])
-        else if (st.emotionT > st.lines.length * per + 1.2) {
+        const t = st.emotionT - st.lineDelay
+        const idx = Math.floor(t / PER_LINE)
+        if (t < 0) say('')
+        else if (idx < st.lines.length) say(st.lines[idx])
+        else if (t > st.lines.length * PER_LINE + 1.2) {
           say('')
           st.lines = []
           if (st.emotion !== 'calm') {
@@ -253,14 +282,16 @@ function Director({ bubbleRef, onSay }) {
       </mesh>
       <group ref={outer}>
         <group ref={inner}>
-          <Character rigRef={rigRef} />
+          <Character rigRef={rigRef} who={who} />
         </group>
       </group>
     </>
   )
 }
 
-export function Stage({ bubbleRef, onSay, onReady }) {
+export function Stage({ bubbleRefs, onSay, onReady }) {
+  // shared between the characters: who has arrived, and the intro clock
+  const team = useMemo(() => ({ arrived: new Set(), size: cast.length, leader: cast[0].who, introT: 0 }), [])
   return (
     <Canvas
       className="stage"
@@ -276,7 +307,16 @@ export function Stage({ bubbleRef, onSay, onReady }) {
       <directionalLight position={[2.5, 4, 5]} intensity={2.2} color="#fff4e6" />
       <directionalLight position={[-4, 2, -2]} intensity={0.8} color="#e8eef5" />
       <Suspense fallback={null}>
-        <Director bubbleRef={bubbleRef} onSay={onSay} />
+        {cast.map((c) => (
+          <Director
+            key={c.who}
+            {...c}
+            alone={cast.length === 1}
+            team={team}
+            bubbleRef={bubbleRefs[c.who]}
+            onSay={(text) => onSay(c.who, text)}
+          />
+        ))}
         <Ready onReady={onReady} />
       </Suspense>
     </Canvas>

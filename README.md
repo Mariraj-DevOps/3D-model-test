@@ -69,7 +69,10 @@ npx gltf-transform optimize mari-full.glb public/models/mari-mixamo.glb --compre
 
 ## Candy (second character, with hair physics)
 
-Open the page with `?char=candy` to see Candy instead of Mari. It works with the poses too, for example `?char=candy&pose=wave`.
+Mari and Candy walk the page together: they arrive side by side, take turns talking, and stand together at each
+section (Mari just left of the section's spot, Candy just right). What each one does and says is under `mari` and
+`candy` in `site/src/content.js`. To see one of them alone, open the page with `?char=mari` or `?char=candy`
+(also with poses, for example `?char=candy&pose=wave`).
 
 Candy was rigged by Tripo, which gives a full skeleton (spine, neck, arms, fingers and legs). Its automatic skin
 weights were poor, though: raising an arm pulled her cheek and hair, and walking dragged her hair. So

@@ -79,10 +79,6 @@ export const CHARACTERS = {
   },
 }
 
-// pick a character with ?char=candy in the URL
-const CHAR_NAME = new URLSearchParams(window.location.search).get('char')
-export const CHARACTER = CHARACTERS[CHAR_NAME] || CHARACTERS.mari
-export const MODEL_URL = CHARACTER.url
 
 // upper arms and hands twist around their own length first, like in poses.js
 const ORDER = { upperArmL: 'ZXY', upperArmR: 'ZXY', handL: 'ZXY', handR: 'ZXY' }
@@ -424,9 +420,10 @@ function buildRig(scene, cfg) {
   return { holder, applyPose }
 }
 
-export function Character({ rigRef }) {
-  const { scene } = useGLTF(MODEL_URL)
-  const rig = useMemo(() => buildRig(scene, CHARACTER), [scene])
+export function Character({ rigRef, who = 'mari' }) {
+  const cfg = CHARACTERS[who] || CHARACTERS.mari
+  const { scene } = useGLTF(cfg.url)
+  const rig = useMemo(() => buildRig(scene, cfg), [scene, cfg])
 
   useLayoutEffect(() => {
     rigRef.current = rig
@@ -435,4 +432,5 @@ export function Character({ rigRef }) {
   return <primitive object={rig.holder} />
 }
 
-useGLTF.preload(MODEL_URL)
+useGLTF.preload(CHARACTERS.mari.url)
+useGLTF.preload(CHARACTERS.candy.url)

@@ -1,13 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { Stage } from './components/Stage.jsx'
-import { NAME, sections } from './content.js'
+import { NAME, FRIEND, sections } from './content.js'
 
 function Loader({ hidden }) {
   const { progress } = useProgress()
   return (
     <div className={`loader ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden}>
-      <p>{NAME} is getting ready…</p>
+      <p>{NAME} and {FRIEND} are getting ready…</p>
       <div className="loader-bar">
         <span style={{ width: `${Math.round(progress)}%` }} />
       </div>
@@ -63,10 +63,12 @@ function Section({ sec, index }) {
 }
 
 export default function App() {
-  const bubbleRef = useRef(null)
-  const [line, setLine] = useState('')
+  const mariBubble = useRef(null)
+  const candyBubble = useRef(null)
+  const bubbleRefs = { mari: mariBubble, candy: candyBubble }
+  const [lines, setLines] = useState({ mari: '', candy: '' })
   const [ready, setReady] = useState(false)
-  const onSay = useCallback((text) => setLine(text), [])
+  const onSay = useCallback((who, text) => setLines((l) => (l[who] === text ? l : { ...l, [who]: text })), [])
   const onReady = useCallback(() => setReady(true), [])
 
   return (
@@ -90,13 +92,15 @@ export default function App() {
 
       <footer className="footer">Made with care</footer>
 
-      <Stage bubbleRef={bubbleRef} onSay={onSay} onReady={onReady} />
+      <Stage bubbleRefs={bubbleRefs} onSay={onSay} onReady={onReady} />
 
-      <div className="bubble-anchor" ref={bubbleRef} aria-live="polite">
-        <div className={`bubble ${line ? 'is-on' : ''}`} key={line}>
-          {line}
+      {['mari', 'candy'].map((who) => (
+        <div key={who} className="bubble-anchor" ref={bubbleRefs[who]} aria-live="polite">
+          <div className={`bubble ${lines[who] ? 'is-on' : ''}`} key={lines[who]}>
+            {lines[who]}
+          </div>
         </div>
-      </div>
+      ))}
     </>
   )
 }
