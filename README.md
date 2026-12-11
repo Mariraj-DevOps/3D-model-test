@@ -32,7 +32,7 @@ Available emotions: `wave`, `happy`, `excited`, `thinking`, `point`, `nod`, `shy
 
 ## How the animation works
 
-Mari is rigged with Mixamo (`site/public/models/mari-mixamo.glb`), so he has a real skeleton: spine, neck and head,
+Mari is rigged by Tripo with Mixamo bone names (`site/public/models/mari-tripo.glb`), so he has a real skeleton: spine, neck and head,
 shoulders, upper arms, elbows, wrists, legs, knees and feet, with smooth skin weights. That is what makes the
 elbows, wrists and knees bend cleanly.
 
@@ -48,7 +48,14 @@ the skin) also get soft creases that appear as the elbows, shoulders and knees b
 To preview one feeling on its own, open the page with `?pose=wave` (or `happy`, `excited`, `thinking`, `point`, `shy`,
 `nod`, `calm`, `walk`). Add `&yaw=1.57` to see it from the side.
 
-To rebuild the model from the Mixamo file (`Mari.fbx`) and the original model (`Mari.glb`, used for its textures and
+To update Mari, export him from Tripo as GLB (rigged, with textures) and shrink it for the web:
+
+```bash
+cd site
+npx gltf-transform optimize Mari-rigged.glb public/models/mari-tripo.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify false
+```
+
+The earlier Mixamo version is still there (`?char=mariOld`). To rebuild that one from the Mixamo file (`Mari.fbx`) and the original model (`Mari.glb`, used for its textures and
 crease data):
 
 ```bash

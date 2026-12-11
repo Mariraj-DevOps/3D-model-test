@@ -8,7 +8,7 @@ import { MODEL_HEIGHT } from '../poses.js'
 // upright frame (facing +Z, the character's left on +X). Each joint drives one or more bones;
 // where a joint maps to several bones (the spine, the neck) the turn is shared between them.
 
-// Mari, rigged with Mixamo (see scripts/import-mixamo.mjs)
+// Mari: Mixamo bone names (both his models use them)
 const MARI_MAP = {
   hips: [['Hips', 1]],
   chest: [['Spine', 0.3], ['Spine1', 0.3], ['Spine2', 0.4]],
@@ -41,7 +41,17 @@ for (const [s, l] of [['L', 'l'], ['R', 'r']]) {
 }
 
 export const CHARACTERS = {
+  // Mari as rigged by Tripo (Mixamo bone names); the default
   mari: {
+    url: '/models/mari-tripo.glb',
+    prefix: /^mixamorig:?/,
+    map: MARI_MAP,
+    hips: 'Hips',
+    thighs: ['LeftUpLeg', 'RightUpLeg'],
+    halfJoints: ['LeftForeArm', 'RightForeArm', 'LeftLeg', 'RightLeg'],
+  },
+  // the earlier Mari, rigged with Mixamo (open the page with ?char=mariOld to compare)
+  mariOld: {
     url: '/models/mari-mixamo.glb',
     prefix: /^mixamorig:?/,
     map: MARI_MAP,
