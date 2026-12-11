@@ -59,3 +59,34 @@ npx gltf-transform weld mixamo-raw.glb mixamo-weld.glb
 node scripts/import-mixamo.mjs mixamo-weld.glb Mari.glb creases.glb mari-full.glb
 npx gltf-transform optimize mari-full.glb public/models/mari-mixamo.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify false
 ```
+
+## Candy (second character, with hair physics)
+
+Open the page with `?char=candy` to see Candy instead of Mari. It works with the poses too, for example `?char=candy&pose=wave`.
+
+Candy was rigged by Tripo, which gives a full skeleton (spine, neck, arms, fingers and legs). Its automatic skin
+weights were poor, though: raising an arm pulled her cheek and hair, and walking dragged her hair. So
+`site/scripts/rig-candy.mjs` redoes them:
+
+- it sorts every point of the model into head, hair, left arm, right arm, body, skirt and legs,
+  using where the point sits and the texture colour (her hair is the only black part; the skirt is told apart from the skin by colour);
+- each part keeps only the bones that may move it, so the face and hair never follow the arms or legs;
+- it adds 7 chains of hair bones (4 segments each) around her head.
+
+In `Character.jsx` those hair bones are simulated as springs: each strand keeps its speed, is pulled back to its
+resting shape, and slides around the head, shoulders, back and hips instead of going through them. The hair and body
+are one joined surface in this model, so the swing is kept gentle (`maxBend`). Her settings (bone names, how far the
+hair swings) are under `CHARACTERS.candy`.
+
+To rebuild her from the Tripo FBX and its two textures:
+
+```bash
+cd site
+node scripts/fbx-to-glb.mjs Candy.fbx candy-raw.glb
+npx gltf-transform weld candy-raw.glb candy-weld.glb
+node scripts/import-tripo.mjs candy-weld.glb color.jpg normal.jpg candy-full.glb
+node scripts/rig-candy.mjs candy-full.glb color.jpg candy-rigged.glb
+npx gltf-transform optimize candy-rigged.glb public/models/candy.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify false
+```
+
+`node scripts/rig-candy.mjs candy-full.glb color.jpg debug.glb --debug` writes a copy coloured by body part, to check the sorting.
